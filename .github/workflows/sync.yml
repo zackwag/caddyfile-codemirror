@@ -38,19 +38,26 @@ jobs:
             echo "No vocabulary changes."
             exit 0
           fi
-          version=$(cat dist/VERSION)
-          branch="sync/v${version}"
+          if git diff --quiet -- dist/; then
+            # Only transitive gems moved; the lexer version is unchanged.
+            branch="sync/lockfile"
+            title="chore(sync): refresh Gemfile.lock dependencies"
+          else
+            version=$(cat dist/VERSION)
+            branch="sync/v${version}"
+            title="chore(sync): update rouge-lexer-caddyfile to v${version}"
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
           git add dist/ Gemfile.lock
-          git commit -m "chore(sync): update rouge-lexer-caddyfile to v${version}"
-          # The branch is named after the gem version, so it can outlive a merged
-          # PR (or still back an open one) when only transitive deps change.
+          git commit -m "$title"
+          # Branch names repeat across runs, so the branch may still back an
+          # open PR from an earlier run.
           git push --force origin "$branch"
 
           if [ -z "$(gh pr list --head "$branch" --state open --json number -q '.[].number')" ]; then
-            gh pr create --title "chore(sync): update rouge-lexer-caddyfile to v${version}" \
+            gh pr create --title "$title" \
               --body "Automated daily vocabulary sync." --base main --head "$branch"
           fi
 
