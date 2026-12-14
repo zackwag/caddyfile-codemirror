@@ -45,10 +45,14 @@ jobs:
           git checkout -b "$branch"
           git add dist/ Gemfile.lock
           git commit -m "chore(sync): update rouge-lexer-caddyfile to v${version}"
-          git push origin "$branch"
+          # The branch is named after the gem version, so it can outlive a merged
+          # PR (or still back an open one) when only transitive deps change.
+          git push --force origin "$branch"
 
-          gh pr create --title "chore(sync): update rouge-lexer-caddyfile to v${version}" \
-            --body "Automated daily vocabulary sync." --base main --head "$branch"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number -q '.[].number')" ]; then
+            gh pr create --title "chore(sync): update rouge-lexer-caddyfile to v${version}" \
+              --body "Automated daily vocabulary sync." --base main --head "$branch"
+          fi
 
           # PRs opened with the default GITHUB_TOKEN are treated as
           # first-time-contributor PRs, so workflow runs they trigger (e.g.
